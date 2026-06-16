@@ -1,0 +1,7 @@
+.DS_Store
+._*
+.env
+*.pfx
+*.pem
+*.key
+__pycache__/

@@ -1,0 +1,12 @@
+{
+  "last_path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_1249_codex.json",
+  "last_error": "",
+  "last_started_at": "",
+  "last_completed_at": "2026-06-16T14:38:09.797740+08:00",
+  "interval_seconds": 300,
+  "quote_markets": [
+    "TSE",
+    "OTC"
+  ],
+  "mode": "github-pages-static"
+}

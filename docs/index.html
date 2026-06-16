@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>盤中概念股熱力圖</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root { color-scheme: light; font-family: "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif; }
+    body { margin: 0; background: #f6f7f4; color: #20231f; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; background: #ffffff; border-bottom: 1px solid #d9ddd2; }
+    h1 { font-size: 24px; margin: 0; font-weight: 700; }
+    main { padding: 0; }
+    .app-shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: calc(100vh - 57px); }
+    aside { border-right: 1px solid #d9ddd2; background: #ffffff; padding: 12px; overflow: auto; }
+    .side-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .side-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .side-actions button:last-child { grid-column: span 2; }
+    #conceptChecklist { display: grid; gap: 4px; max-height: calc(100vh - 190px); overflow: auto; padding-right: 4px; }
+    .concept-check { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 15px; line-height: 1.25; }
+    .concept-check:hover { background: #eef1ea; }
+    .concept-check input { flex: 0 0 auto; }
+    .content { min-width: 0; padding: 14px 18px 18px; box-sizing: border-box; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    button, select { height: 38px; border: 1px solid #b9c0b1; background: #fff; color: #20231f; border-radius: 6px; padding: 0 12px; font-size: 16px; }
+    button { cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease, box-shadow 120ms ease; }
+    button:hover:not(:disabled) { background: #eef1ea; border-color: #7f8a75; box-shadow: 0 1px 3px rgba(32, 35, 31, 0.18); }
+    button:active:not(:disabled), button.is-pressed { transform: translateY(1px); box-shadow: inset 0 1px 3px rgba(32, 35, 31, 0.22); }
+    button:focus-visible, select:focus-visible { outline: 3px solid rgba(35, 91, 69, 0.35); outline-offset: 2px; }
+    button:disabled { cursor: wait; opacity: 0.68; }
+    button.primary { background: #235b45; color: #fff; border-color: #235b45; }
+    button.primary:hover:not(:disabled) { background: #1d4d3a; border-color: #1d4d3a; }
+    button.warn { background: #8e3b32; color: #fff; border-color: #8e3b32; }
+    button.warn:hover:not(:disabled) { background: #7a3129; border-color: #7a3129; }
+    button.feedback-ok { background: #235b45; border-color: #235b45; color: #fff; }
+    #chart { width: 100%; height: calc(100vh - 160px); min-height: 560px; background: #fff; border: 1px solid #d9ddd2; border-radius: 8px; }
+    .content.detail-mode { height: calc(100vh - 57px); display: grid; grid-template-rows: auto var(--detail-chart-height, 520px) var(--trend-panel-height, 260px); gap: 12px; overflow: hidden; }
+    .content.detail-mode .toolbar { margin-bottom: 0; }
+    .content.detail-mode #chart { height: var(--detail-chart-height, 520px); min-height: 180px; }
+    .content.stock-mode #chart { display: none; }
+    .content.detail-mode #conceptTrendPanel { height: var(--trend-panel-height, 260px); margin-top: 0; }
+    #conceptTrendPanel { display: none; margin-top: 14px; background: #fff; border: 1px solid #d9ddd2; border-radius: 8px; overflow: hidden; }
+    #conceptTrendStatus { min-height: 40px; padding: 10px 12px; color: #30352d; background: #eef1ea; font-size: 16px; box-sizing: border-box; }
+    #conceptTrendChart { height: var(--trend-chart-height, 210px); }
+    #stockPanel { display: none; margin-top: 14px; background: #080808; border: 1px solid #272727; border-radius: 8px; overflow: hidden; }
+    #stockChartStatus { min-height: 40px; padding: 10px 12px; color: #e8e8e8; background: #151515; font-size: 16px; }
+    #stockChart { height: 760px; }
+    .meta { color: #5b6258; font-size: 15px; }
+    .breadcrumb { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 18px; font-weight: 700; }
+    .breadcrumb-link { border: 0; background: transparent; color: #235b45; height: auto; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .breadcrumb-link:hover { background: transparent; color: #173f30; box-shadow: none; }
+    .breadcrumb-current { color: #20231f; }
+    .breadcrumb-separator { color: #70776b; }
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid #d9ddd2; max-height: 260px; }
+      #conceptChecklist { max-height: 160px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>盤中概念股熱力圖</h1>
+    <div class="meta" id="status">載入中</div>
+  </header>
+  <main class="app-shell">
+    <aside>
+      <div class="side-title">顯示概念</div>
+      <div class="side-actions">
+        <button id="selectAllConceptsBtn">全選</button>
+        <button id="clearAllConceptsBtn">全部取消</button>
+        <button id="saveConceptSelectionBtn">儲存選擇概念股</button>
+      </div>
+      <div class="meta" id="conceptCountText">載入概念中</div>
+      <div id="conceptChecklist"></div>
+    </aside>
+    <div class="content">
+      <div class="toolbar">
+        <button id="backBtn">總覽</button>
+        <button id="latestBtn" class="primary">最新</button>
+        <button id="playBtn">播放今天</button>
+        <button id="collectBtn" class="warn">立即抓取</button>
+        <select id="snapshotSelect"></select>
+        <span class="breadcrumb" id="breadcrumb">總覽</span>
+      </div>
+      <div id="chart"></div>
+      <section id="conceptTrendPanel">
+        <div id="conceptTrendStatus">點擊概念後顯示近 10 個交易日成交額趨勢</div>
+        <div id="conceptTrendChart"></div>
+      </section>
+      <section id="stockPanel">
+        <div id="stockChartStatus">點擊個股後顯示一年日 K</div>
+        <div id="stockChart"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    let snapshots = [];
+    let currentSnapshot = null;
+    let currentConcept = null;
+    let currentStock = null;
+    let playTimer = null;
+    let playIndex = 0;
+    let visibleConcepts = new Set();
+    let conceptSelectionInitialized = false;
+    let trendRequestSeq = 0;
+    const LAST_CONCEPT_STORAGE_KEY = "intradayConceptHeatmap:lastConcept";
+    const VISIBLE_CONCEPTS_STORAGE_KEY = "intradayConceptHeatmap:visibleConcepts";
+    const STATIC_DATA_ROOT = "heatmap_data";
+    let staticManifest = null;
+
+    const statusEl = document.getElementById("status");
+    const selectEl = document.getElementById("snapshotSelect");
+    const conceptChecklistEl = document.getElementById("conceptChecklist");
+    const conceptCountTextEl = document.getElementById("conceptCountText");
+    const contentEl = document.querySelector(".content");
+    const conceptTrendPanelEl = document.getElementById("conceptTrendPanel");
+    const conceptTrendStatusEl = document.getElementById("conceptTrendStatus");
+    const stockPanelEl = document.getElementById("stockPanel");
+    const stockChartStatusEl = document.getElementById("stockChartStatus");
+    const breadcrumbEl = document.getElementById("breadcrumb");
+
+    function amountSum(rows) {
+      return rows.reduce((acc, row) => acc + Number(row.amount || 0), 0);
+    }
+
+    function amountYi(amount) {
+      // 畫面顯示採「億元」比較直覺；treemap 面積仍使用原始成交額，避免四捨五入影響比例。
+      return Number(amount || 0) / 100000000;
+    }
+
+    function formatAmount(amount) {
+      return `${amountYi(amount).toLocaleString("zh-TW", {maximumFractionDigits: 1})} 億`;
+    }
+
+    function formatPct(value) {
+      const number = Number(value || 0);
+      return `${number >= 0 ? "+" : ""}${number.toFixed(2)}%`;
+    }
+
+    function formatMonthDay(dateText) {
+      // 趨勢圖只顯示月/日，完整日期保留在 hover，減少 X 軸文字擁擠。
+      const parts = String(dateText || "").slice(0, 10).split("-");
+      if (parts.length !== 3) return dateText || "";
+      return `${parts[1]}/${parts[2]}`;
+    }
+
+    function compactNumber(value, digits = 1) {
+      const number = Number(value || 0);
+      if (!Number.isFinite(number)) return "0";
+      const fixed = number.toFixed(digits);
+      return fixed.replace(/\.0+$/, "").replace(/(\.\d*?)0+$/, "$1");
+    }
+
+    function formatTrendAxisAmount(value) {
+      // 趨勢圖資料單位是「億元」；台股成交額用「億 / 兆」比「萬億」直覺。
+      const number = Number(value || 0);
+      const absValue = Math.abs(number);
+      if (absValue >= 10000) return `${compactNumber(number / 10000)}兆`;
+      if (absValue >= 1) return `${compactNumber(number)}億`;
+      return `${compactNumber(number * 10000, 0)}萬`;
+    }
+
+    function latestTrendAmountText(rows) {
+      const lastRow = rows && rows.length ? rows[rows.length - 1] : null;
+      return lastRow ? `｜最新 ${formatAmount(lastRow.amount)}` : "";
+    }
+
+    function trendAxisTicks(values) {
+      const maxValue = Math.max(...values.map(value => Number(value || 0)), 0);
+      if (!maxValue) return {tickvals: [0], ticktext: ["0"]};
+      const magnitude = Math.pow(10, Math.floor(Math.log10(maxValue)));
+      const normalized = maxValue / magnitude;
+      const stepBase = normalized <= 2 ? 0.5 : (normalized <= 5 ? 1 : 2);
+      const step = stepBase * magnitude;
+      const top = Math.ceil(maxValue / step) * step;
+      const tickvals = [];
+      for (let value = 0; value <= top + step * 0.1; value += step) {
+        tickvals.push(Number(value.toPrecision(12)));
+      }
+      return {tickvals, ticktext: tickvals.map(formatTrendAxisAmount)};
+    }
+
+    function weightedChange(rows) {
+      const total = amountSum(rows);
+      if (!total) return rows.reduce((acc, row) => acc + Number(row.change_pct || 0), 0) / Math.max(rows.length, 1);
+      return rows.reduce((acc, row) => acc + Number(row.change_pct || 0) * Number(row.amount || 0), 0) / total;
+    }
+
+    function conceptNames(snapshot) {
+      return Array.from(new Set((snapshot.rows || []).map(row => row.concept).filter(Boolean))).sort();
+    }
+
+    function rememberCurrentConcept(concept) {
+      // 使用瀏覽器 localStorage 記住上次進入的概念；失敗時不影響熱力圖主要功能。
+      try {
+        if (concept) {
+          localStorage.setItem(LAST_CONCEPT_STORAGE_KEY, concept);
+        } else {
+          localStorage.removeItem(LAST_CONCEPT_STORAGE_KEY);
+        }
+      } catch (error) {
+        console.warn("無法寫入上次選擇概念", error);
+      }
+    }
+
+    function readRememberedConcept() {
+      // 若瀏覽器限制 localStorage，直接回空字串，避免初始化流程中斷。
+      try {
+        return localStorage.getItem(LAST_CONCEPT_STORAGE_KEY) || "";
+      } catch (error) {
+        console.warn("無法讀取上次選擇概念", error);
+        return "";
+      }
+    }
+
+    function rememberVisibleConcepts(concepts) {
+      // 儲存左側 checkbox 勾選狀態，讓重新開頁面時維持使用者上次篩選。
+      try {
+        localStorage.setItem(VISIBLE_CONCEPTS_STORAGE_KEY, JSON.stringify([...concepts]));
+      } catch (error) {
+        console.warn("無法寫入概念勾選狀態", error);
+      }
+    }
+
+    function readRememberedVisibleConcepts(availableConcepts) {
+      // 只恢復目前資料中仍存在的概念，避免來源更新後殘留舊分類造成空白畫面。
+      try {
+        const raw = localStorage.getItem(VISIBLE_CONCEPTS_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return null;
+        const available = new Set(availableConcepts);
+        return new Set(parsed.filter(concept => available.has(concept)));
+      } catch (error) {
+        console.warn("無法讀取概念勾選狀態", error);
+        return null;
+      }
+    }
+
+    function refreshConceptChecklist(snapshot) {
+      // 左側 checkbox 是「要顯示的概念」清單；只控制概念本身，不會依股票代號連帶排除其他概念。
+      const concepts = conceptNames(snapshot);
+      if (!conceptSelectionInitialized) {
+        const rememberedVisibleConcepts = readRememberedVisibleConcepts(concepts);
+        visibleConcepts = rememberedVisibleConcepts || new Set(concepts);
+        conceptSelectionInitialized = true;
+      } else {
+        visibleConcepts = new Set([...visibleConcepts].filter(concept => concepts.includes(concept)));
+      }
+      conceptChecklistEl.innerHTML = "";
+      for (const concept of concepts) {
+        const label = document.createElement("label");
+        label.className = "concept-check";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = concept;
+        input.checked = visibleConcepts.has(concept);
+        input.onchange = updateVisibleConceptsFromChecklist;
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(concept));
+        conceptChecklistEl.appendChild(label);
+      }
+      updateConceptCount(concepts.length);
+    }
+
+    function updateConceptCount(total) {
+      const visible = visibleConcepts.size;
+      conceptCountTextEl.textContent = `顯示 ${visible} / ${total} 個概念`;
+    }
+
+    function updateVisibleConceptsFromChecklist() {
+      // 重新讀取所有 checkbox，讓取消勾選只影響該概念方格，不影響同股在其他概念中的資料。
+      const inputs = Array.from(conceptChecklistEl.querySelectorAll("input[type='checkbox']"));
+      visibleConcepts = new Set(inputs.filter(input => input.checked).map(input => input.value));
+      if (currentConcept && !visibleConcepts.has(currentConcept)) {
+        currentConcept = null;
+        currentStock = null;
+        rememberCurrentConcept("");
+      }
+      updateConceptCount(inputs.length);
+      render();
+    }
+
+    function flashButtonFeedback(button, text, className = "feedback-ok", duration = 900) {
+      // 讓使用者按下按鈕後看得到短暫結果，不會懷疑操作是否生效。
+      const originalText = button.dataset.originalText || button.textContent;
+      button.dataset.originalText = originalText;
+      button.textContent = text;
+      button.classList.add(className, "is-pressed");
+      window.setTimeout(() => {
+        button.textContent = originalText;
+        button.classList.remove(className, "is-pressed");
+      }, duration);
+    }
+
+    async function runButtonTask(button, loadingText, task) {
+      const originalText = button.dataset.originalText || button.textContent;
+      button.dataset.originalText = originalText;
+      button.textContent = loadingText;
+      button.disabled = true;
+      button.classList.add("is-pressed");
+      try {
+        return await task();
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+        button.classList.remove("is-pressed");
+      }
+    }
+
+    function buildOverview(snapshot) {
+      const groups = new Map();
+      for (const row of snapshot.rows || []) {
+        if (!visibleConcepts.has(row.concept)) continue;
+        if (!groups.has(row.concept)) groups.set(row.concept, []);
+        groups.get(row.concept).push(row);
+      }
+      const labels = [];
+      const parents = [];
+      const values = [];
+      const colors = [];
+      const text = [];
+      const hoverText = [];
+      const custom = [];
+      const sortedGroups = Array.from(groups.entries()).sort((a, b) => amountSum(b[1]) - amountSum(a[1]));
+      for (const [concept, rows] of sortedGroups) {
+        const amount = amountSum(rows);
+        const change = weightedChange(rows);
+        // 每個概念都是 treemap 的同層節點，面積直接由概念總成交額決定。
+        labels.push(concept);
+        parents.push("");
+        values.push(Math.max(amount, 1));
+        colors.push(change);
+        text.push(`${concept}<br>${formatAmount(amount)}<br>${formatPct(change)}`);
+        hoverText.push(
+          `<b>${concept}</b><br>` +
+          `成交額：${formatAmount(amount)}<br>` +
+          `成交額原值：${amount.toLocaleString("zh-TW")}<br>` +
+          `加權漲跌幅：${formatPct(change)}<br>` +
+          `成分列數：${rows.length}`
+        );
+        custom.push({type: "concept", concept, count: rows.length, amount});
+      }
+      return {labels, parents, values, colors, text, hoverText, custom};
+    }
+
+    function buildDetail(snapshot, concept) {
+      const rows = (snapshot.rows || []).filter(row => row.concept === concept);
+      const labels = [];
+      const parents = [];
+      const values = [];
+      const colors = [];
+      const text = [];
+      const hoverText = [];
+      const custom = [];
+      const sortedRows = rows.slice().sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0));
+      for (const row of sortedRows) {
+        const label = row.label || `${row.stock_id} ${row.name}`;
+        const amount = Number(row.amount || 0);
+        const change = Number(row.change_pct || 0);
+        // 進入單一概念後，每檔個股是同層節點，面積直接由個股成交額決定。
+        labels.push(label);
+        parents.push("");
+        values.push(Math.max(amount, 1));
+        colors.push(change);
+        text.push(`${label}<br>${formatAmount(amount)}<br>${formatPct(change)}`);
+        hoverText.push(
+          `<b>${label}</b><br>` +
+          `成交額：${formatAmount(amount)}<br>` +
+          `成交額原值：${amount.toLocaleString("zh-TW")}<br>` +
+          `股價：${Number(row.price || 0).toLocaleString("zh-TW")}<br>` +
+          `漲跌幅：${formatPct(change)}<br>` +
+          `成交量：${Number(row.volume || 0).toLocaleString("zh-TW")}<br>` +
+          `錯誤：${row.error || ""}`
+        );
+        custom.push({type: "stock", ...row});
+      }
+      return {labels, parents, values, colors, text, hoverText, custom};
+    }
+
+    function sma(values, period) {
+      // 簡單移動平均用於價格均線與成交量均線；資料不足時以 null 留空，避免誤畫。
+      return values.map((_, idx) => {
+        if (idx + 1 < period) return null;
+        const window = values.slice(idx + 1 - period, idx + 1);
+        return window.reduce((acc, value) => acc + value, 0) / period;
+      });
+    }
+
+    function ema(values, period) {
+      // MACD 使用 EMA；第一筆先用收盤價當種子，後續依常見公式遞推。
+      const alpha = 2 / (period + 1);
+      const result = [];
+      let previous = null;
+      for (const value of values) {
+        previous = previous === null ? value : value * alpha + previous * (1 - alpha);
+        result.push(previous);
+      }
+      return result;
+    }
+
+    function makeMacd(closeValues) {
+      const ema12 = ema(closeValues, 12);
+      const ema26 = ema(closeValues, 26);
+      const dif = closeValues.map((_, idx) => ema12[idx] - ema26[idx]);
+      const signal = ema(dif, 9);
+      const osc = dif.map((value, idx) => value - signal[idx]);
+      return {dif, signal, osc};
+    }
+
+    function updatePanelHeights() {
+      // 概念明細需讓「熱力圖 + 趨勢圖」一起留在目前視窗內；
+      // 因此用實際可用高度扣除 toolbar、間距與趨勢圖狀態列後，動態分配給熱力圖。
+      const viewportHeight = window.innerHeight || 800;
+      const headerHeight = document.querySelector("header").getBoundingClientRect().height || 57;
+      const toolbarHeight = document.querySelector(".toolbar").getBoundingClientRect().height || 36;
+      const contentPadding = 32;
+      const gridGaps = 24;
+      const trendStatusHeight = 42;
+      const available = Math.max(390, viewportHeight - headerHeight - toolbarHeight - contentPadding - gridGaps);
+      const trendChartHeight = Math.max(135, Math.min(220, Math.round(available * 0.28)));
+      const trendPanelHeight = trendChartHeight + trendStatusHeight;
+      const chartHeight = Math.max(180, available - trendPanelHeight);
+      contentEl.style.setProperty("--trend-chart-height", `${trendChartHeight}px`);
+      contentEl.style.setProperty("--trend-panel-height", `${trendPanelHeight}px`);
+      contentEl.style.setProperty("--detail-chart-height", `${chartHeight}px`);
+    }
+
+    function makeBreadcrumbLink(text, onClick) {
+      // breadcrumb 用 button 扮演文字連結，避免 href 造成頁面捲動或重新導向。
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "breadcrumb-link";
+      button.textContent = text;
+      button.onclick = onClick;
+      return button;
+    }
+
+    function appendBreadcrumbSeparator() {
+      const separator = document.createElement("span");
+      separator.className = "breadcrumb-separator";
+      separator.textContent = "/";
+      breadcrumbEl.appendChild(separator);
+    }
+
+    function renderBreadcrumb() {
+      breadcrumbEl.innerHTML = "";
+      if (currentConcept) {
+        breadcrumbEl.appendChild(makeBreadcrumbLink("總覽", () => {
+          currentConcept = null;
+          currentStock = null;
+          rememberCurrentConcept("");
+          render();
+        }));
+      } else {
+        const overview = document.createElement("span");
+        overview.className = "breadcrumb-current";
+        overview.textContent = "總覽";
+        breadcrumbEl.appendChild(overview);
+      }
+
+      if (currentConcept) {
+        appendBreadcrumbSeparator();
+        if (currentStock) {
+          breadcrumbEl.appendChild(makeBreadcrumbLink(currentConcept, () => {
+            currentStock = null;
+            resetStockChart();
+            render();
+          }));
+        } else {
+          const concept = document.createElement("span");
+          concept.className = "breadcrumb-current";
+          concept.textContent = currentConcept;
+          breadcrumbEl.appendChild(concept);
+        }
+      }
+
+      if (currentStock) {
+        appendBreadcrumbSeparator();
+        const stock = document.createElement("span");
+        stock.className = "breadcrumb-current";
+        stock.textContent = currentStock.label || currentStock.stock_id;
+        breadcrumbEl.appendChild(stock);
+      }
+    }
+
+    function resetStockChart() {
+      // 切換概念或回總覽時先收起個股 K 線，讓概念明細維持「上熱力圖、下趨勢圖」兩塊主畫面。
+      stockPanelEl.style.display = "none";
+      stockChartStatusEl.textContent = "點擊個股後顯示一年日 K";
+      Plotly.purge("stockChart");
+    }
+
+    function hideConceptTrend() {
+      trendRequestSeq += 1;
+      conceptTrendPanelEl.style.display = "none";
+      conceptTrendStatusEl.textContent = "點擊概念後顯示近 10 個交易日成交額趨勢";
+      Plotly.purge("conceptTrendChart");
+    }
+
+    async function loadStaticManifest() {
+      if (staticManifest) return staticManifest;
+      const response = await fetch(`${STATIC_DATA_ROOT}/manifest.json`);
+      staticManifest = await response.json();
+      return staticManifest;
+    }
+
+    function staticDataUrl(relativePath) {
+      return encodeURI(relativePath);
+    }
+
+    async function loadConceptTrend(concept) {
+      // GitHub Pages 輕量版不備份歷史個股資料，因此不顯示近 10 日概念趨勢。
+      hideConceptTrend();
+    }
+
+    function drawAmountTrend({title, rows, statusText, emptyText}) {
+      if (!rows.length) {
+        conceptTrendStatusEl.textContent = emptyText;
+        return;
+      }
+      const x = rows.map(row => formatMonthDay(row.date));
+      const y = rows.map(row => Number(row.amount_億 || 0));
+      const axisTicks = trendAxisTicks(y);
+      const hover = rows.map(row =>
+        `<b>${title}</b><br>` +
+        `日期：${row.date}<br>` +
+        `成交額：${formatAmount(row.amount)}<br>` +
+        `成交額原值：${Number(row.amount || 0).toLocaleString("zh-TW")}`
+      );
+      conceptTrendStatusEl.textContent = statusText;
+      const traces = [
+        {
+          type: "bar",
+          x,
+          y,
+          name: "成交額",
+          marker: {color: "#235b45"},
+          hovertext: hover,
+          hovertemplate: "%{hovertext}<extra></extra>",
+        },
+        {
+          type: "scatter",
+          mode: "lines+markers",
+          x,
+          y,
+          name: "趨勢",
+          line: {color: "#8e3b32", width: 2},
+          marker: {size: 6},
+          hoverinfo: "skip",
+        },
+      ];
+      const layout = {
+        height: Number.parseInt(getComputedStyle(contentEl).getPropertyValue("--trend-chart-height"), 10) || 210,
+        margin: {t: 12, r: 24, b: 44, l: 92},
+        paper_bgcolor: "#ffffff",
+        plot_bgcolor: "#ffffff",
+        font: {family: "Noto Sans TC, Microsoft JhengHei, Arial", size: 16},
+        yaxis: {
+          title: {text: "成交額", standoff: 10},
+          tickmode: "array",
+          tickvals: axisTicks.tickvals,
+          ticktext: axisTicks.ticktext,
+          automargin: true,
+          gridcolor: "#e1e5dc",
+          zerolinecolor: "#b9c0b1",
+        },
+        xaxis: {
+          type: "category",
+          tickangle: 0,
+          automargin: true,
+          tickfont: {size: 16},
+        },
+        showlegend: false,
+        hovermode: "x unified",
+      };
+      Plotly.react("conceptTrendChart", traces, layout, {responsive: true, displaylogo: false});
+    }
+
+    async function loadStockDetail(stock) {
+      // GitHub Pages 輕量版只顯示概念股熱力圖，不開啟個股 K 線。
+      if (!stock || !stock.stock_id) return;
+      currentStock = null;
+      contentEl.classList.remove("stock-mode");
+      stockPanelEl.style.display = "none";
+      statusEl.textContent = `${stock.label || stock.stock_id} 已在目前概念明細中顯示；靜態版不提供個股 K 線。`;
+    }
+
+    function drawStockChart(stock, rows) {
+      // GitHub Pages 輕量版不繪製個股 K 線；保留空函式避免事件流程破壞。
+    }
+
+    function render() {
+      if (!currentSnapshot) return;
+      if (currentConcept && !visibleConcepts.has(currentConcept)) {
+        currentConcept = null;
+        currentStock = null;
+      }
+      const isStockMode = Boolean(currentStock);
+      contentEl.classList.toggle("detail-mode", Boolean(currentConcept) && !isStockMode);
+      contentEl.classList.toggle("stock-mode", isStockMode);
+      const data = currentConcept ? buildDetail(currentSnapshot, currentConcept) : buildOverview(currentSnapshot);
+      renderBreadcrumb();
+      const hiddenCount = Math.max(conceptNames(currentSnapshot).length - visibleConcepts.size, 0);
+      const hiddenText = hiddenCount ? `，隱藏 ${hiddenCount} 個概念` : "";
+      statusEl.textContent = `快照 ${currentSnapshot.date} ${currentSnapshot.time}，資料列 ${currentSnapshot.row_count}${hiddenText}`;
+      if (isStockMode) {
+        return;
+      }
+      updatePanelHeights();
+      const trace = {
+        type: "treemap",
+        labels: data.labels,
+        parents: data.parents,
+        values: data.values,
+        marker: {
+          colors: data.colors,
+          colorscale: [[0, "#1f8f4d"], [0.5, "#f6f7f2"], [1, "#c73e3a"]],
+          cmin: -10,
+          cmid: 0,
+          cmax: 10,
+          colorbar: {title: "漲跌幅 %", ticksuffix: "%"}
+        },
+        customdata: data.custom,
+        text: data.text,
+        hovertext: data.hoverText,
+        texttemplate: "%{text}",
+        hovertemplate: "%{hovertext}<extra></extra>",
+        pathbar: {visible: false},
+      };
+      const layout = {
+        height: currentConcept ? (Number.parseInt(getComputedStyle(contentEl).getPropertyValue("--detail-chart-height"), 10) || 520) : undefined,
+        margin: {t: 12, r: 8, b: 8, l: 8},
+        paper_bgcolor: "#ffffff",
+        font: {family: "Noto Sans TC, Microsoft JhengHei, Arial", size: currentConcept ? 18 : 16},
+      };
+      Plotly.react("chart", [trace], layout, {responsive: true, displaylogo: false});
+      if (currentConcept) {
+        loadConceptTrend(currentConcept);
+      } else {
+        hideConceptTrend();
+        resetStockChart();
+      }
+      document.getElementById("chart").on("plotly_click", event => {
+        const point = event.points && event.points[0];
+        const datum = point && point.customdata;
+        if (!currentConcept && datum && datum.type === "concept") {
+          currentConcept = datum.concept;
+          currentStock = null;
+          rememberCurrentConcept(currentConcept);
+          resetStockChart();
+          render();
+        } else if (currentConcept && datum && datum.type === "stock") {
+          loadStockDetail(datum);
+        }
+      });
+    }
+
+    async function loadSnapshots() {
+      const manifest = await loadStaticManifest();
+      const response = await fetch(staticDataUrl(manifest.snapshots_path));
+      const payload = await response.json();
+      snapshots = payload.snapshots || [];
+      selectEl.innerHTML = "";
+      for (const item of snapshots) {
+        const option = document.createElement("option");
+        option.value = item.path;
+        option.textContent = item.time;
+        selectEl.appendChild(option);
+      }
+      if (!snapshots.length) {
+        currentSnapshot = null;
+        statusEl.textContent = "尚無已備份快照；請在本機更新後推送 GitHub Pages。";
+        Plotly.purge("chart");
+        document.getElementById("chart").innerHTML = "";
+        return;
+      }
+      if (!currentSnapshot) await loadSnapshot(snapshots[snapshots.length - 1].path);
+    }
+
+    async function loadSnapshot(path) {
+      const manifest = await loadStaticManifest();
+      const item = (manifest.snapshots || []).find(snapshot => snapshot.path === path);
+      if (!item) throw new Error(`找不到靜態快照：${path}`);
+      const response = await fetch(staticDataUrl(item.static_path));
+      currentSnapshot = await response.json();
+      selectEl.value = path;
+      refreshConceptChecklist(currentSnapshot);
+      currentStock = null;
+      if (!currentConcept) {
+        const rememberedConcept = readRememberedConcept();
+        const concepts = conceptNames(currentSnapshot);
+        if (rememberedConcept && concepts.includes(rememberedConcept) && visibleConcepts.has(rememberedConcept)) {
+          currentConcept = rememberedConcept;
+        }
+      }
+      resetStockChart();
+      render();
+    }
+
+    function stopPlay() {
+      if (playTimer) clearInterval(playTimer);
+      playTimer = null;
+      document.getElementById("playBtn").textContent = "播放今天";
+    }
+
+    document.getElementById("backBtn").onclick = () => {
+      currentConcept = null;
+      currentStock = null;
+      rememberCurrentConcept("");
+      render();
+    };
+    document.getElementById("selectAllConceptsBtn").onclick = () => {
+      const button = document.getElementById("selectAllConceptsBtn");
+      const inputs = Array.from(conceptChecklistEl.querySelectorAll("input[type='checkbox']"));
+      for (const input of inputs) input.checked = true;
+      updateVisibleConceptsFromChecklist();
+      rememberVisibleConcepts(visibleConcepts);
+      flashButtonFeedback(button, "已全選");
+    };
+    document.getElementById("clearAllConceptsBtn").onclick = () => {
+      const button = document.getElementById("clearAllConceptsBtn");
+      const inputs = Array.from(conceptChecklistEl.querySelectorAll("input[type='checkbox']"));
+      for (const input of inputs) input.checked = false;
+      rememberCurrentConcept("");
+      updateVisibleConceptsFromChecklist();
+      rememberVisibleConcepts(visibleConcepts);
+      flashButtonFeedback(button, "已取消");
+    };
+    document.getElementById("saveConceptSelectionBtn").onclick = () => {
+      const button = document.getElementById("saveConceptSelectionBtn");
+      const inputs = Array.from(conceptChecklistEl.querySelectorAll("input[type='checkbox']"));
+      visibleConcepts = new Set(inputs.filter(input => input.checked).map(input => input.value));
+      if (currentConcept && !visibleConcepts.has(currentConcept)) {
+        currentConcept = null;
+        currentStock = null;
+        rememberCurrentConcept("");
+      }
+      rememberVisibleConcepts(visibleConcepts);
+      updateConceptCount(inputs.length);
+      render();
+      flashButtonFeedback(button, "已儲存");
+    };
+    document.getElementById("latestBtn").onclick = async () => {
+      const button = document.getElementById("latestBtn");
+      await runButtonTask(button, "載入中", async () => {
+        stopPlay();
+        await loadSnapshots();
+        if (snapshots.length) await loadSnapshot(snapshots[snapshots.length - 1].path);
+      });
+      flashButtonFeedback(button, "已更新");
+    };
+    document.getElementById("playBtn").onclick = async () => {
+      const button = document.getElementById("playBtn");
+      if (playTimer) { stopPlay(); flashButtonFeedback(button, "已暫停"); return; }
+      await runButtonTask(button, "準備中", async () => {
+        await loadSnapshots();
+      });
+      if (!snapshots.length) return;
+      playIndex = 0;
+      button.textContent = "暫停";
+      playTimer = setInterval(async () => {
+        await loadSnapshot(snapshots[playIndex].path);
+        playIndex = (playIndex + 1) % snapshots.length;
+      }, 1200);
+    };
+    document.getElementById("collectBtn").onclick = async () => {
+      const button = document.getElementById("collectBtn");
+      statusEl.textContent = "GitHub Pages 靜態版不能直接抓取；請在本機執行 update_heatmap_pages_and_push_codex.sh 後重新整理。";
+      flashButtonFeedback(button, "本機更新");
+    };
+    selectEl.onchange = () => { stopPlay(); loadSnapshot(selectEl.value); };
+    window.addEventListener("resize", () => {
+      updatePanelHeights();
+      if (currentConcept && !currentStock) {
+        render();
+      }
+    });
+
+    loadSnapshots();
+    // 靜態版資料由本機更新腳本推送到 GitHub Pages，不在瀏覽器中輪詢 Python API。
+    setInterval(loadSnapshots, 300000);
+  </script>
+</body>
+</html>

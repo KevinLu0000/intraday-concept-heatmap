@@ -1,0 +1,99 @@
+{
+  "exported_at": "2026-06-16T14:38:09.797740+08:00",
+  "source_script": "codex/intraday_concept_heatmap_web_codex.py",
+  "snapshots_path": "heatmap_data/snapshots.json",
+  "status_path": "heatmap_data/status.json",
+  "snapshots": [
+    {
+      "name": "20260615_1118_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260615/20260615_1118_codex.json",
+      "static_path": "heatmap_data/snapshots/20260615_20260615_1118_codex.json",
+      "date": "20260615",
+      "time": "11:18",
+      "row_count": 6526
+    },
+    {
+      "name": "20260615_1120_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260615/20260615_1120_codex.json",
+      "static_path": "heatmap_data/snapshots/20260615_20260615_1120_codex.json",
+      "date": "20260615",
+      "time": "11:20",
+      "row_count": 6526
+    },
+    {
+      "name": "20260615_1201_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260615/20260615_1201_codex.json",
+      "static_path": "heatmap_data/snapshots/20260615_20260615_1201_codex.json",
+      "date": "20260615",
+      "time": "12:01",
+      "row_count": 6526
+    },
+    {
+      "name": "20260616_0911_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_0911_codex.json",
+      "static_path": "heatmap_data/snapshots/20260616_20260616_0911_codex.json",
+      "date": "20260616",
+      "time": "09:11",
+      "row_count": 6526
+    },
+    {
+      "name": "20260616_0924_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_0924_codex.json",
+      "static_path": "heatmap_data/snapshots/20260616_20260616_0924_codex.json",
+      "date": "20260616",
+      "time": "09:24",
+      "row_count": 6526
+    },
+    {
+      "name": "20260616_1030_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_1030_codex.json",
+      "static_path": "heatmap_data/snapshots/20260616_20260616_1030_codex.json",
+      "date": "20260616",
+      "time": "10:30",
+      "row_count": 6526
+    },
+    {
+      "name": "20260616_1101_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_1101_codex.json",
+      "static_path": "heatmap_data/snapshots/20260616_20260616_1101_codex.json",
+      "date": "20260616",
+      "time": "11:01",
+      "row_count": 6526
+    },
+    {
+      "name": "20260616_1125_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_1125_codex.json",
+      "static_path": "heatmap_data/snapshots/20260616_20260616_1125_codex.json",
+      "date": "20260616",
+      "time": "11:25",
+      "row_count": 6526
+    },
+    {
+      "name": "20260616_1148_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_1148_codex.json",
+      "static_path": "heatmap_data/snapshots/20260616_20260616_1148_codex.json",
+      "date": "20260616",
+      "time": "11:48",
+      "row_count": 6526
+    },
+    {
+      "name": "20260616_1249_codex.json",
+      "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_1249_codex.json",
+      "static_path": "heatmap_data/snapshots/20260616_20260616_1249_codex.json",
+      "date": "20260616",
+      "time": "12:49",
+      "row_count": 6526
+    }
+  ],
+  "latest_snapshot": {
+    "name": "20260616_1249_codex.json",
+    "path": "codex/intraday_concept_heatmap_snapshots_codex/20260616/20260616_1249_codex.json",
+    "static_path": "heatmap_data/snapshots/20260616_20260616_1249_codex.json",
+    "date": "20260616",
+    "time": "12:49",
+    "row_count": 6526
+  },
+  "counts": {
+    "snapshots": 10
+  }
+}
